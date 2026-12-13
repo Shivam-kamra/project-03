@@ -5,10 +5,26 @@ import yfinance as yf
 import matplotlib.pyplot as plt
 
 
+def _clean(df):
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    df.index = pd.to_datetime(df.index, errors="coerce")
+    df = df[~df.index.isna()]                      # drop junk header rows
+    df = df.apply(pd.to_numeric, errors="coerce")  # force numbers
+    df = df.dropna(subset=["Close"])
+    df = df[~df.index.duplicated(keep="last")].sort_index()
+    return df
+
+
 def load_data(ticker="RELIANCE.NS", period="2y"):
     os.makedirs("data", exist_ok=True)
     path = f"data/{ticker}.csv"
-    ...
+    if os.path.exists(path):
+        return _clean(pd.read_csv(path, index_col=0))
+    df = yf.download(ticker, period=period, auto_adjust=True, progress=False)
+    df = _clean(df)
+    df.to_csv(path)
+    return df
 
 def ma_crossover(df, fast=20, slow=50):
     """1 = hold the stock, 0 = stay in cash."""
