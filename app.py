@@ -145,7 +145,12 @@ with tab1:
                       use_container_width=True)
     right.plotly_chart(line_chart({"Spread": spreads}, "Bid-ask spread", fill_first=True),
                        use_container_width=True)
-    note("WRITE YOUR OWN EXPLANATION HERE: how the order book creates this price.")
+    note("<b>How to read this:</b> every step, one virtual trader sends a random buy or sell order. "
+     "The order book matches it against waiting orders using price-time priority: the best price "
+     "goes first, and ties go to the earlier order. A trade happens when a buyer's price meets a "
+     "seller's price. The <b>mid-price</b> is the average of the best bid and best ask, so it moves "
+     "as trades happen. The <b>spread</b> is the gap between them. A small spread means a busy, "
+     "liquid market. The price here is generated entirely by the matching engine.")
 
 # ---------- tab 2: backtest ----------
 with tab2:
@@ -169,11 +174,21 @@ with tab2:
             fill="tozeroy", fillcolor="rgba(255,107,129,0.18)"))
         st.plotly_chart(style(fig, "Drawdown (% below previous peak)", 280),
                         use_container_width=True)
-        note("WRITE YOUR OWN EXPLANATION HERE: what the strategy does and what the numbers mean.")
-
+        note("<b>The strategy:</b> hold the stock when the fast moving average is above the slow one, "
+     "and stay in cash otherwise. Signals are traded on the <b>next day</b>, which avoids "
+     "look-ahead bias, and every trade pays the cost you set in the sidebar. "
+     "<b>Sharpe ratio</b> shows return per unit of risk (above 1 is decent). "
+     "<b>Max drawdown</b> is the worst fall from a previous peak. "
+     "<b>Buy &amp; hold</b> is the benchmark, because a strategy is only useful if it beats "
+     "simply holding the stock after costs.")
 # ---------- tab 3: ML ----------
 with tab3:
-    st.write("The model trains only on the past and predicts unseen future days.")
+    note("<b>How the AI works:</b> an XGBoost model looks at recent returns, volatility, volume "
+     "change and distance from the 20-day average, then predicts whether tomorrow's close will "
+     "be higher. It uses <b>walk-forward testing</b>: it trains only on past data, predicts the "
+     "next block of unseen days, then retrains and rolls forward, so it never sees the future. "
+     "Its accuracy is compared with a model that always says 'up'. Daily price direction is "
+     "close to random, so a small edge, or none, is a normal and honest result.")
     if st.checkbox("Run ML model (first run takes about 30 seconds)"):
         df = get_data(ticker)
         data, proba, importance = run_ml(ticker)
