@@ -5,6 +5,14 @@ from xgboost import XGBClassifier
 from src.backtest import load_data, ma_crossover, backtest, metrics
 
 FEATURES = ["ret_1", "ret_5", "ret_10", "vol_5", "vol_20", "vol_chg", "ma_ratio"]
+ALL_FEATURES = FEATURES + ["rsi_14", "macd"]
+
+
+def rsi(close, n=14):
+    delta = close.diff()
+    gain = delta.clip(lower=0).rolling(n).mean()
+    loss = (-delta.clip(upper=0)).rolling(n).mean()
+    return 100 - 100 / (1 + gain / loss)
 
 
 def make_features(df):
@@ -18,6 +26,8 @@ def make_features(df):
     f["vol_20"] = ret.rolling(20).std()
     f["vol_chg"] = df["Volume"].pct_change()
     f["ma_ratio"] = close / close.rolling(20).mean() - 1
+    f["rsi_14"] = rsi(close)
+    f["macd"] = (close.ewm(span=12).mean() - close.ewm(span=26).mean()) / close
     # label: does tomorrow close higher than today?
     f["target"] = (close.shift(-1) > close).astype(int)
     f = f.iloc[:-1]                                  # last day has no tomorrow
@@ -25,7 +35,7 @@ def make_features(df):
     return f
 
 
-def walk_forward(data, min_train=250, step=60):
+def walk_forward(data, features=FEATURES, min_train=250, step=60):
     """Train only on the past, predict the next block, then roll forward."""
     proba = pd.Series(np.nan, index=data.index)
     for start in range(min_train, len(data), step):
@@ -35,8 +45,8 @@ def walk_forward(data, min_train=250, step=60):
             n_estimators=100, max_depth=3, learning_rate=0.05,
             subsample=0.8, eval_metric="logloss",
         )
-        model.fit(train[FEATURES], train["target"])
-        proba.iloc[start:start + step] = model.predict_proba(test[FEATURES])[:, 1]
+        model.fit(train[features], train["target"])
+        proba.iloc[start:start + step] = model.predict_proba(test[features])[:, 1]
     return proba, model
 
 
@@ -45,7 +55,7 @@ if __name__ == "__main__":
     data = make_features(df)
     proba, last_model = walk_forward(data)
 
-    idx = proba.dropna().index                      # only the unseen test period
+    idx = proba.dropna().index
     pred = (proba.loc[idx] > 0.5).astype(int)
     actual = data.loc[idx, "target"]
 
